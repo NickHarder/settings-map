@@ -1,19 +1,16 @@
 /**
- * Make Settings Map's promo videos into `store/`, to the family's promo plan: one idea, *They buried
- * the switch. Here's the map.*, opened on the viewer's own problem rather than the logo, with the
- * family's brand codes (the icon in the corner from the first frame, the subtract blade that cuts
- * the old thing in two, the shared end card):
+ * Make Settings Map's promo videos into `store/`, to the family's slower, plainer plan (the brand
+ * kit's "Fourth update"): one story about one setting, one thing moving at a time, and time to read
+ * every word. The family's brand codes stay: the icon in the corner, the subtract blade, the end card.
  *
- * - `promo-trailer.mp4`: 30 seconds, 1920x1080, with music (`tools/promo-music.ts`, in F major),
- *   for the listing's YouTube video: five menus open on top of one another on the way to one
- *   switch, as many as a study counted to Facebook's ad setting; the blade cuts a bare settings
- *   page and the marked one flies in; the popup's map; a person turns a switch off; the end card.
- * - `promo-video.mp4`: 15 seconds, 1280x720, with music, for X and LinkedIn: the menus, the
- *   subtract, a person's own press, the end card.
+ * - `promo-trailer.mp4`: 30 seconds, 1920x1080, with music (`tools/promo-music.ts`, in F major):
+ *   an ad that knows you're engaged; the switch for it, five menus down; the blade cuts the menus
+ *   away and leaves the switch with its mark; a person turns it off and the mark becomes a tick.
+ * - `promo-video.mp4`: 15 seconds, 1280x720, for X and LinkedIn: the menus, the mark, the press.
  * - `promo-short.mp4`: the same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok.
  *
- * The settings page and the popup are pictures of the real, built extension on a made-up page
- * (`tools/promo-shots.ts`); the menus are drawn. Run after `npm run build`:
+ * The switch and its marks are pictures of the real, built extension on a made-up page
+ * (`tools/promo-shots.ts`); the profile, the ad and the menus are drawn. Run after `npm run build`:
  *
  *     node tools/make-promo-videos.ts [--stills <directory>]
  *
@@ -23,26 +20,24 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { beatSeconds, type MusicPlan, promoMusicWav } from "./promo-music.ts";
-import { takeShots } from "./promo-shots.ts";
+import { SWITCH_ROW, type SwitchShots, takeSwitchShots } from "./promo-shots.ts";
 import {
   cornerIconHtml,
   cornerIconShown,
-  easings,
   endCardAnimations,
   endCardHtml,
   type FamilyBrand,
   type Filming,
   familyStageCss,
   film,
-  flownIn,
+  formatProblems,
   pointerPath,
   pointerPresses,
   pointerSvg,
   poppedIn,
   type StageAnimation,
-  sceneShown,
   shownOnCut,
-  slammedIn,
+  shownPlainly,
   stageSize,
   stills,
   subtractAnimations,
@@ -78,12 +73,12 @@ const BRAND: FamilyBrand = {
   deepAccent: ACCENT_COLOR,
   brightAccent: BRIGHT_ACCENT_COLOR,
   tagline: "They buried the switch. Here\u2019s the map.",
-  detail: "On Facebook, Instagram, TikTok, Google and Amazon.",
+  detail: "Shows the private choice in settings.",
 };
 
 /**
- * What a person presses to reach Facebook's ad setting, in order, as "Navigating Social Media
- * Privacy" (PoPETs 2025, table 1) counted it: five clicks.
+ * What a person presses to reach Facebook's ad settings, in order, as "Navigating Social Media
+ * Privacy" (PoPETs 2025, table 1) counted it. The switch the videos show is on the last one.
  */
 const MENUS = [
   "Menu",
@@ -93,74 +88,75 @@ const MENUS = [
   "Manage info",
 ] as const;
 
-/** Where the count comes from, on screen beside it. */
-const MENUS_SOURCE = "Clicks to Facebook\u2019s ad setting. Source: PoPETs 2025.";
-
-/** The scenes, in order; a cut plays some of them. */
-const SCENE_NAMES = ["bury", "swap", "map", "press", "close"] as const;
+/** The scenes, in order; the 15-second cuts leave the first out. */
+const SCENE_NAMES = ["ad", "menus", "mark", "press", "close"] as const;
 type SceneName = (typeof SCENE_NAMES)[number];
 
-/** A cut of the video: when each scene starts and ends, its stage, its size and its file. */
+/** A cut of the video: its captions, when each scene starts, its stage, its size and its file. */
 interface Cut {
   readonly fileName: string;
   readonly totalSeconds: number;
   readonly upright: boolean;
   readonly scale: number;
-  /** Each scene's start and end, in seconds; a scene a cut leaves out is absent. */
-  readonly sceneSeconds: Partial<Record<SceneName, readonly [number, number]>>;
+  /** Each scene's start, in seconds; a scene a cut leaves out is absent. */
+  readonly startSeconds: Partial<Record<SceneName, number>>;
+  readonly captions: { readonly menus: string; readonly mark: string; readonly press: string };
+  /** Whether the menus carry their names, which take time to read, or only their numbers. */
+  readonly hasMenuNames: boolean;
+  /** How long after its scene's start the first menu opens, and each next one after that. */
+  readonly menuSeconds: { readonly first: number; readonly each: number };
 }
 
-/** The trailer: the plan's beat sheet. */
 const TRAILER_CUT: Cut = {
   fileName: "promo-trailer.mp4",
   totalSeconds: 30,
   upright: false,
   scale: 1.5,
-  sceneSeconds: {
-    bury: [0, 5],
-    swap: [5, 12.5],
-    map: [12.5, 18.5],
-    press: [18.5, 25],
-    close: [25, 30],
+  startSeconds: { ad: 0, menus: 7.4, mark: 15, press: 21, close: 25 },
+  captions: {
+    menus: "The off switch is five menus down.",
+    mark: "Settings Map marks the private choice.",
+    press: "You press it. Done.",
   },
+  hasMenuNames: true,
+  menuSeconds: { first: 0.8, each: 1 },
 };
-
-/** The 15-second cuts: the menus, the swap, the end card. */
-const SHORT_SCENES = { bury: [0, 4], swap: [4, 10], close: [10, 15] } as const;
 const SHORT_CUT: Cut = {
   fileName: "promo-video.mp4",
   totalSeconds: 15,
   upright: false,
   scale: 1,
-  sceneSeconds: SHORT_SCENES,
+  startSeconds: { menus: 0, mark: 3.2, press: 7.8, close: 10 },
+  captions: {
+    menus: "Facebook buries its ad settings.",
+    mark: "Settings Map marks them.",
+    press: "You press. Done.",
+  },
+  hasMenuNames: false,
+  menuSeconds: { first: 0.4, each: 0.45 },
 };
 const UPRIGHT_CUT: Cut = {
+  ...SHORT_CUT,
   fileName: "promo-short.mp4",
-  totalSeconds: 15,
   upright: true,
   scale: 1.5,
-  sceneSeconds: SHORT_SCENES,
 };
 
-/** The swap scene's moments, in seconds from its start in the trailer. */
-const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, sub: 2.6, camera: 3.2, press: 4.8 } as const;
+/** When the blade cuts the menus away, and when the switch is there, from the mark scene's start. */
+const BLADE_AT = 0.5;
+const SWITCH_AT = 1.3;
 
-/** How long `flownIn` and `slammedIn` take to land, in seconds (`tools/promo-stage.ts`). */
-const FLY_IN_SECONDS = 0.5;
-const SLAM_SECONDS = 0.15;
+/** When the person presses, from the press scene's start. */
+const PRESS_AT = 0.9;
 
 /** The music: F major, its parts on the trailer's cuts; D minor under the menus. */
 function musicPlanOf(cut: Cut): MusicPlan {
-  const swap = cut.sceneSeconds.swap ?? [0, 0];
-  const close = cut.sceneSeconds.close ?? [cut.totalSeconds, cut.totalSeconds];
-  const trailerSwap = TRAILER_CUT.sceneSeconds.swap ?? [0, 7.5];
-  const pace = (swap[1] - swap[0]) / (trailerSwap[1] - trailerSwap[0]);
-  const subtractAt = swap[0] + SWAP_MOMENTS.subtract * pace;
+  const subtractAt = (cut.startSeconds.mark ?? 0) + BLADE_AT;
   return {
     totalSeconds: cut.totalSeconds,
     problemSeconds: 0,
     fixSeconds: Math.ceil((subtractAt + 0.6) / beatSeconds) * beatSeconds,
-    closeSeconds: close[0],
+    closeSeconds: cut.startSeconds.close ?? cut.totalSeconds,
     subtractSeconds: subtractAt,
     problemChords: [
       [50, 53, 57],
@@ -178,10 +174,7 @@ function musicPlanOf(cut: Cut): MusicPlan {
   };
 }
 
-const shots = await takeShots();
-
-/** Where the wide page's second switch is on the stage. */
-const PRESSED_SWITCH = { x: 1020, y: 398 } as const;
+const switchShots = await takeSwitchShots();
 
 /** Where things sit on a stage, wide or upright. */
 interface Layout {
@@ -190,307 +183,173 @@ interface Layout {
   readonly captionTop: number;
   /** The first menu; each next one is a step down and to the right. */
   readonly menus: { left: number; top: number; width: number; stepX: number; stepY: number };
-  /** The count of clicks beside the menus, or under them. */
-  readonly count: { left: number; top: number; width: number };
-  /** The settings page in the swap: its pictures, and the top, width and height of its window. */
-  readonly page: {
-    before: Buffer;
-    after: Buffer;
-    pressed: Buffer;
-    top: number;
-    width: number;
-    height: number;
-  };
-  /** The page's second switch, where the pointer presses it in the 15-second cuts. */
-  readonly pressedSwitch: { x: number; y: number };
-  /** Where the line under the picture goes. */
-  readonly subTop: number;
+  /** The switch's pictures, their width in CSS pixels, and where they go. */
+  readonly row: { shots: SwitchShots; ownWidth: number; left: number; top: number; width: number };
 }
 
 const WIDE_LAYOUT: Layout = {
   width: stageSize.width,
   height: stageSize.height,
-  captionTop: 60,
-  menus: { left: 110, top: 176, width: 480, stepX: 46, stepY: 74 },
-  count: { left: 830, top: 220, width: 390 },
-  page: {
-    before: shots.pageBefore,
-    after: shots.pageAfter,
-    pressed: shots.pagePressed,
-    top: 160,
-    width: 900,
-    height: 461,
+  captionTop: 64,
+  menus: { left: 288, top: 196, width: 520, stepX: 46, stepY: 80 },
+  row: {
+    shots: switchShots.wide,
+    ownWidth: SWITCH_ROW.wideWidth,
+    left: 110,
+    top: 256,
+    width: 1060,
   },
-  pressedSwitch: PRESSED_SWITCH,
-  subTop: 645,
 };
 const UPRIGHT_LAYOUT: Layout = {
   width: uprightStageSize.width,
   height: uprightStageSize.height,
-  captionTop: 150,
-  menus: { left: 50, top: 290, width: 480, stepX: 34, stepY: 88 },
-  count: { left: 60, top: 860, width: 600 },
-  page: {
-    before: shots.narrowBefore,
-    after: shots.narrowAfter,
-    pressed: shots.narrowPressed,
-    top: 270,
-    width: 640,
-    height: 800,
+  captionTop: 190,
+  menus: { left: 60, top: 440, width: 480, stepX: 30, stepY: 100 },
+  row: {
+    shots: switchShots.narrow,
+    ownWidth: SWITCH_ROW.narrowWidth,
+    left: 35,
+    top: 520,
+    width: 650,
   },
-  pressedSwitch: { x: 602, y: 667 },
-  subTop: 1110,
 };
 
-/** Where a window onto a picture is, and how much of it shows. */
-interface WindowBox {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
+/** The height of a menu, in pixels. */
+const MENU_HEIGHT = 76;
+
+/** How far a menu's shadow reaches past it, in pixels. */
+const SHADOW_ROOM = 50;
+
+/** The middle of the switch, from the right end of its row, in CSS pixels. */
+const SWITCH_FROM_RIGHT = 45;
+
+/** Draw the menus one over the other; `prefix` names each when they are to open one at a time. */
+function menusHtml(cut: Cut, { menus }: Layout, prefix: string | null): string {
+  return MENUS.map((name, index) => {
+    const words = cut.hasMenuNames
+      ? `<span>${name.replace("&", "&amp;")}</span>`
+      : `<span>${index + 1}</span><i></i>`;
+    const id = prefix === null ? "" : ` id="${prefix}-${index}"`;
+    return `<div class="menu${prefix === null ? "" : " pop"}"${id} style="left:${index * menus.stepX}px;top:${index * menus.stepY}px;width:${menus.width}px">${words}<b>\u203a</b></div>`;
+  }).join("");
 }
 
-/** A picture in a window that hides what the camera leaves out; the picture is `<id>-page`. */
-function windowHtml(id: string, picture: Buffer, box: WindowBox): string {
-  const { left, top, width, height } = box;
-  return `<div class="at window" id="${id}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"><img
-    id="${id}-page" src="${dataAddressOf(picture, "image/png")}" alt="" style="display:block;width:100%"></div>`;
-}
-
-/** The pictures beside the captions in the wide-only scenes. */
-const SIDE_PICTURE_WIDTH = 660;
-const SIDE_PICTURE_LEFT = 1280 - 60 - SIDE_PICTURE_WIDTH;
-
-/** How far the camera goes in on the marked page: no closer, or the switches leave the frame. */
-const SWAP_CAMERA = "translateY(0%) scale(1.06)";
-
-/** The popup, larger than its window: the camera goes down it to the map. */
-const MAP_WINDOW: WindowBox = {
-  left: SIDE_PICTURE_LEFT,
-  top: 80,
-  width: SIDE_PICTURE_WIDTH,
-  height: 560,
-};
-const MAP_PAN = "translateY(-17%)";
-
-/** The settings page in the press scene. */
-const PRESS_WINDOW: WindowBox = { left: 190, top: 160, width: 900, height: 461 };
-
-/** Moves a picture in its window, from its top to the part that matters. */
-function pannedTo(
-  selector: string,
-  startSeconds: number,
-  endSeconds: number,
-  transform: string,
-): StageAnimation {
-  return {
-    selector,
-    keyframes: [
-      { at: startSeconds, transform: "translateY(0%) scale(1)", easing: easings.glide },
-      { at: endSeconds, transform },
-    ],
+/** The stage of a cut: every scene, the corner icon, the end card. */
+function stageHtmlOf(cut: Cut, layout: Layout): string {
+  const { menus, row } = layout;
+  const caption = (words: string): string =>
+    `<div class="at centered caption" style="top:${layout.captionTop}px">${words}</div>`;
+  const box = {
+    left: menus.left,
+    top: menus.top,
+    width: menus.width + menus.stepX * (MENUS.length - 1),
+    height: MENU_HEIGHT + menus.stepY * (MENUS.length - 1),
   };
-}
-
-/** The stage for a layout: every scene, the corner icon. */
-function stageHtmlOf(layout: Layout, upright: boolean): string {
-  const caption = (id: string, text: string): string =>
-    `<div class="at centered caption pop" id="${id}" style="top:${layout.captionTop}px">${text}</div>`;
-  const sideWords = (id: string, captionText: string, subText: string): string =>
-    `<div class="at" style="left:80px;top:220px;width:${SIDE_PICTURE_LEFT - 130}px">
-      <div class="caption pop" id="${id}-caption" style="padding:0">${captionText}</div>
-      <div class="sub pop" id="${id}-sub" style="padding:0;margin-top:28px">${subText}</div></div>`;
-  const { before, after, pressed } = layout.page;
-  const strokeBox = {
-    left: (layout.width - layout.page.width) / 2,
-    top: layout.page.top,
-    width: layout.page.width,
-    height: layout.page.height,
-  };
+  const boxStyle = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+  // The blade clips what it cuts to its box, so the box leaves room for the menus' shadows.
+  const cutStyle = `left:${box.left - SHADOW_ROOM}px;top:${box.top - SHADOW_ROOM}px;width:${box.width + 2 * SHADOW_ROOM}px;height:${box.height + 2 * SHADOW_ROOM}px`;
+  const rowHtml = (id: string, picture: Buffer): string =>
+    `<div class="at window" id="${id}" style="left:${row.left}px;top:${row.top}px;width:${row.width}px"><img
+      src="${dataAddressOf(picture, "image/png")}" alt="" style="display:block;width:100%"></div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
   ${familyFontFaceCss(REPOSITORY_ROOT)}
   ${familyStageCss(layout.width, layout.height)}
-  .menu { position: absolute; padding: 20px 26px; border-radius: 16px; background: #fff; font-size: 30px; font-weight: 700; display: flex; justify-content: space-between; box-shadow: 0 16px 40px rgba(40, 36, 28, .2); }
-  .menu span:last-child { color: #666a76; }
-  .count { ${upright ? "text-align: center;" : ""} }
-  .count-numbers { position: relative; height: 150px; font-size: 150px; font-weight: 800; letter-spacing: -0.04em; line-height: 150px; color: ${ACCENT_COLOR}; }
-  .count-numbers span { position: absolute; left: 0; ${upright ? "right: 0;" : ""} }
-  .count-word { font-size: 52px; font-weight: 800; letter-spacing: -0.02em; }
-  .count-source { margin-top: 14px; font-size: 22px; font-weight: 500; line-height: 1.35; color: #666a76; }
+  .menu { position: absolute; height: ${MENU_HEIGHT}px; padding: 0 28px; border-radius: 16px; background: #fff; font-size: 32px; font-weight: 700; display: flex; align-items: center; gap: 24px; box-shadow: 0 12px 34px rgba(40, 36, 28, .2); }
+  .menu b { margin-left: auto; color: #666a76; }
+  .menu i { width: 46%; height: 16px; border-radius: 8px; background: #d9dce2; }
+  .card { background: #fff; border-radius: 22px; box-shadow: 0 16px 44px rgba(40, 36, 28, .16); text-align: center; }
+  .card small { display: block; font-size: 26px; font-weight: 500; color: #666a76; }
+  .card strong { display: block; font-size: 40px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
 </style></head><body>
   ${cornerIconHtml(BRAND)}
-
-  <div class="scene" id="bury">
-    ${caption("bury-question", "Where\u2019s the switch?")}
-    ${caption("bury-answer", "Five clicks down.")}
-    ${MENUS.map(
-      (name, menuIndex) =>
-        `<div class="menu${menuIndex === 0 ? "" : " pop"}" id="menu-${menuIndex}" style="left:${layout.menus.left + menuIndex * layout.menus.stepX}px;top:${layout.menus.top + menuIndex * layout.menus.stepY}px;width:${layout.menus.width}px"><span>${name.replace("&", "&amp;")}</span><span>\u203a</span></div>`,
-    ).join("")}
-    <div class="at count" style="left:${layout.count.left}px;top:${layout.count.top}px;width:${layout.count.width}px">
-      <div class="count-numbers" id="count-numbers">${MENUS.map((_name, menuIndex) => `<span id="tick-${menuIndex}">${menuIndex + 1}</span>`).join("")}</div>
-      <div class="count-word">${upright ? "clicks" : "clicks to one switch"}</div>
-      <div class="count-source">${MENUS_SOURCE}</div>
-    </div>
-  </div>
-
-  <div class="scene" id="swap">
-    ${windowHtml("swap-before", before, strokeBox)}
-    ${windowHtml("swap-after", after, strokeBox)}
-    ${windowHtml("swap-pressed", pressed, strokeBox)}
-    <div class="at" id="swap-pointer" style="left:0;top:0;opacity:0"><div id="swap-pointer-hand" style="transform-origin:0 0">${pointerSvg}</div></div>
-    ${subtractStrokeHtml("swap-stroke", BRAND, strokeBox)}
-    ${caption("swap-caption", "Here\u2019s the map.")}
-    <div class="at centered sub pop" id="swap-sub" style="top:${layout.subTop}px">The private choice, beside the switch.</div>
-  </div>
-
   ${
-    upright
+    cut.startSeconds.ad === undefined
       ? ""
-      : `<div class="scene" id="map">
-    ${sideWords("map", "The buried pages, in one list.", "Where to go, and what to choose.")}
-    ${windowHtml("map-picture", shots.popupMap, MAP_WINDOW)}
-  </div>
-
-  <div class="scene" id="press">
-    ${caption("press-caption", "It points. You press.")}
-    ${windowHtml("press-before", shots.pageAfter, PRESS_WINDOW)}
-    ${windowHtml("press-after", shots.pagePressed, PRESS_WINDOW)}
-    <div class="at" id="pointer" style="left:0;top:0;opacity:0"><div id="pointer-hand" style="transform-origin:0 0">${pointerSvg}</div></div>
-    <div class="at centered sub pop" id="press-sub" style="top:${layout.subTop}px">It never changes a setting for you.</div>
+      : `<div class="scene" id="ad">
+    ${caption("Facebook can use your<br>relationship status for ads.")}
+    <div class="at card" style="left:140px;top:270px;width:440px;height:340px;padding-top:36px">
+      <svg width="110" height="110" viewBox="0 0 110 110" style="display:block;margin:0 auto 20px"><circle cx="55" cy="55" r="55" fill="#8fb3c2"/><circle cx="55" cy="43" r="19" fill="#fff"/><path d="M19 93a37 37 0 0 1 72 0a55 55 0 0 1-72 0Z" fill="#fff"/></svg>
+      <small>Relationship status</small><strong class="pop" id="ad-status">Engaged</strong></div>
+    <div class="at card pop" id="ad-card" style="left:700px;top:270px;width:440px;height:340px;overflow:hidden">
+      <svg width="440" height="180" viewBox="0 0 440 180" style="display:block;background:${BRIGHT_ACCENT_COLOR}"><g fill="none" stroke="${ACCENT_COLOR}" stroke-width="11"><circle cx="194" cy="100" r="42"/><circle cx="246" cy="100" r="42"/></g><path d="M182 46l12-18 12 18-12 12Z" fill="#fff"/></svg>
+      <small style="margin-top:16px">Ad</small><strong>Wedding venues<br>near you</strong></div>
   </div>`
   }
 
-  ${endCardHtml(BRAND, upright)}
+  <div class="scene" id="menus">${caption(cut.captions.menus)}
+    <div class="at" style="${boxStyle}">${menusHtml(cut, layout, "menu")}</div>
+  </div>
+
+  <div class="scene" id="mark">${caption(cut.captions.mark)}
+    ${rowHtml("mark-row", row.shots.on)}
+    <div class="at" id="mark-menus" style="${cutStyle}"><div class="at" style="left:${SHADOW_ROOM}px;top:${SHADOW_ROOM}px">${menusHtml(cut, layout, null)}</div></div>
+    ${subtractStrokeHtml("mark-stroke", BRAND, box)}
+  </div>
+
+  <div class="scene" id="press">${caption(cut.captions.press)}
+    ${rowHtml("press-on", row.shots.on)}
+    ${rowHtml("press-off", row.shots.off)}
+    <div class="at" id="pointer" style="left:0;top:0;opacity:0"><div id="pointer-hand" style="transform-origin:0 0;zoom:1.7">${pointerSvg}</div></div>
+  </div>
+
+  ${endCardHtml(BRAND, cut.upright)}
 
   <div class="at" style="left:0;right:0;bottom:0;height:10px;background:${ACCENT_COLOR};z-index:20"></div>
 </body></html>`;
 }
 
-/** Shows an element at once from one time and hides it at once at another. */
-function shownUntil(selector: string, startSeconds: number, endSeconds: number): StageAnimation {
-  return {
-    selector,
-    keyframes: [
-      ...(startSeconds > 0 ? [{ at: startSeconds - 0.001, opacity: 0 }] : []),
-      { at: startSeconds, opacity: 1 },
-      { at: endSeconds - 0.001, opacity: 1 },
-      { at: endSeconds, opacity: 0 },
-    ],
+/** Every animation of a cut: one thing at a time, then a rest to read in. */
+function animationsOf(cut: Cut, { row }: Layout): StageAnimation[] {
+  const { menus = 0, mark = 0, press = 0, close = cut.totalSeconds } = cut.startSeconds;
+  const played = SCENE_NAMES.filter((name) => cut.startSeconds[name] !== undefined);
+  const scenes = played.map((name, index) => {
+    const next = played[index + 1];
+    const endSeconds =
+      (next === undefined ? undefined : cut.startSeconds[next]) ?? cut.totalSeconds;
+    return shownPlainly(`#${name}`, cut.startSeconds[name] ?? 0, endSeconds, cut.totalSeconds);
+  });
+  const pixelsToOne = row.width / row.ownWidth;
+  const switchAt = {
+    x: row.left + row.width - SWITCH_FROM_RIGHT * pixelsToOne,
+    y: row.top + (SWITCH_ROW.height / 2) * pixelsToOne,
   };
-}
-
-/** Every animation of a cut. A scene's moments are seconds from its start in the trailer. */
-function animationsOf(cut: Cut): StageAnimation[] {
-  const animations: StageAnimation[] = [];
-  const closeStart = cut.sceneSeconds.close?.[0] ?? cut.totalSeconds;
-  animations.push(cornerIconShown(closeStart));
-  for (const sceneName of SCENE_NAMES) {
-    const sceneTimes = cut.sceneSeconds[sceneName];
-    if (sceneTimes === undefined) continue;
-    const [startSeconds, endSeconds] = sceneTimes;
-    const trailerTimes = TRAILER_CUT.sceneSeconds[sceneName] ?? sceneTimes;
-    // A shorter cut plays a scene's moments closer together, in the same proportions.
-    const pace = (endSeconds - startSeconds) / (trailerTimes[1] - trailerTimes[0]);
-    const at = (trailerOffsetSeconds: number): number => startSeconds + trailerOffsetSeconds * pace;
-    animations.push(sceneShown(`#${sceneName}`, startSeconds, endSeconds, cut.totalSeconds));
-    if (sceneName === "bury") {
-      const menuAt = (menuIndex: number): number => at(0.1 + menuIndex * 0.55);
-      const answerAt = menuAt(MENUS.length - 1) + 0.5 * pace;
-      animations.push(shownUntil("#bury-question", startSeconds, answerAt));
-      MENUS.forEach((_name, menuIndex) => {
-        if (menuIndex > 0) {
-          animations.push(
-            poppedIn(`#menu-${menuIndex}`, menuAt(menuIndex), "translate(-70px, -40px)"),
-          );
-        }
-        const from = menuIndex === 0 ? startSeconds : menuAt(menuIndex);
-        const until = menuIndex === MENUS.length - 1 ? endSeconds : menuAt(menuIndex + 1);
-        animations.push(shownUntil(`#tick-${menuIndex}`, from, until));
-      });
-      animations.push(slammedIn("#bury-answer", answerAt));
-      animations.push({
-        selector: "#count-numbers",
-        keyframes: [
-          { at: answerAt, transform: "scale(1)" },
-          { at: answerAt + 0.15, transform: "scale(1.16)" },
-          { at: answerAt + 0.4, transform: "scale(1)" },
-        ],
-      });
-    }
-    if (sceneName === "swap") {
-      animations.push(
-        ...subtractAnimations("swap-stroke", at(SWAP_MOMENTS.subtract), ["#swap-before"]),
-      );
-      animations.push(flownIn("#swap-after", at(SWAP_MOMENTS.after)));
-      // The caption slams down in the frame the marked page lands.
-      const landsAt = at(SWAP_MOMENTS.after) + FLY_IN_SECONDS;
-      animations.push(slammedIn("#swap-caption", landsAt - SLAM_SECONDS));
-      animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
-      if (cut.sceneSeconds.press === undefined) {
-        // A cut without the press scene shows the press here: the mark turns into a tick.
-        const { pressedSwitch } = cut.upright ? UPRIGHT_LAYOUT : WIDE_LAYOUT;
-        const { x, y } = pressedSwitch;
-        const pressAt = at(SWAP_MOMENTS.press);
-        animations.push(
-          pointerPath("#swap-pointer", [
-            { at: pressAt - 1.3, x: x + 60, y: y + 300, shown: false },
-            { at: pressAt - 1.1, x: x + 50, y: y + 270, shown: true },
-            { at: pressAt - 0.3, x, y, shown: true },
-            { at: pressAt + 0.7, x, y, shown: true },
-            { at: pressAt + 1.5, x: x + 40, y: y + 190, shown: true },
-          ]),
-          pointerPresses("#swap-pointer-hand", [pressAt]),
-          shownOnCut("#swap-pressed", pressAt),
-        );
-      } else {
-        // The trailer presses later; here the camera moves in slowly, the switches still in view.
-        animations.push(
-          { selector: "#swap-pressed", keyframes: [{ at: 0, opacity: 0 }] },
-          pannedTo("#swap-after-page", at(SWAP_MOMENTS.camera), endSeconds, SWAP_CAMERA),
-        );
-      }
-    }
-    if (sceneName === "map") {
-      animations.push(shownOnCut("#map-caption", startSeconds));
-      animations.push(poppedIn("#map-picture", at(0.4), "translateY(60px) scale(.94)"));
-      animations.push(poppedIn("#map-sub", at(1.4)));
-      animations.push(pannedTo("#map-picture-page", at(1.6), at(3.6), MAP_PAN));
-    }
-    if (sceneName === "press") {
-      const pressAt = at(2.4);
-      animations.push(shownOnCut("#press-caption", startSeconds));
-      animations.push(shownOnCut("#press-before", startSeconds));
-      animations.push(
-        pointerPath("#pointer", [
-          { at: at(0.6), x: 1180, y: 700, shown: false },
-          { at: at(0.8), x: 1160, y: 670, shown: true },
-          { at: at(2), ...PRESSED_SWITCH, shown: true },
-          { at: at(3.2), ...PRESSED_SWITCH, shown: true },
-          { at: at(4.6), x: 1130, y: 560, shown: true },
-        ]),
-      );
-      animations.push(pointerPresses("#pointer-hand", [pressAt]));
-      animations.push(shownOnCut("#press-after", pressAt));
-      animations.push(poppedIn("#press-sub", at(3.2)));
-    }
-    if (sceneName === "close") {
-      animations.push(...endCardAnimations(startSeconds, BRAND.detail !== null));
-    }
-  }
-  return animations;
+  const pressAt = press + PRESS_AT;
+  return [
+    cornerIconShown(close),
+    ...scenes,
+    ...(cut.startSeconds.ad === undefined
+      ? []
+      : [poppedIn("#ad-status", 0.8), poppedIn("#ad-card", 3)]),
+    ...MENUS.map((_name, index) =>
+      poppedIn(
+        `#menu-${index}`,
+        menus + cut.menuSeconds.first + index * cut.menuSeconds.each,
+        "translate(-40px, -30px)",
+      ),
+    ),
+    ...subtractAnimations("mark-stroke", mark + BLADE_AT, ["#mark-menus"]),
+    poppedIn("#mark-row", mark + SWITCH_AT),
+    pointerPath("#pointer", [
+      { at: press, x: switchAt.x + 40, y: switchAt.y + 260, shown: true },
+      { at: pressAt - 0.2, ...switchAt, shown: true },
+      { at: close, ...switchAt, shown: true },
+    ]),
+    pointerPresses("#pointer-hand", [pressAt]),
+    shownPlainly("#press-on", press, pressAt, cut.totalSeconds),
+    shownOnCut("#press-off", pressAt),
+    ...endCardAnimations(close, BRAND.detail !== null),
+  ];
 }
 
 /** Save two stills of every scene of a cut. */
 async function saveStills(cut: Cut, filming: Filming, stillsFolder: string): Promise<void> {
   mkdirSync(stillsFolder, { recursive: true });
-  const moments = SCENE_NAMES.flatMap((sceneName) => {
-    const sceneTimes = cut.sceneSeconds[sceneName];
-    if (sceneTimes === undefined) return [];
-    const [startSeconds, endSeconds] = sceneTimes;
+  const starts = Object.entries(cut.startSeconds);
+  const moments = starts.flatMap(([name, start], index) => {
+    const end = starts[index + 1]?.[1] ?? cut.totalSeconds;
     return [
-      { name: `${sceneName}-a`, seconds: startSeconds + (endSeconds - startSeconds) * 0.3 },
-      { name: `${sceneName}-b`, seconds: endSeconds - 0.3 },
+      { name: `${index}-${name}-a`, seconds: start + 0.6 },
+      { name: `${index}-${name}-b`, seconds: end - 0.1 },
     ];
   });
   const pictures = await stills(
@@ -508,8 +367,8 @@ async function saveStills(cut: Cut, filming: Filming, stillsFolder: string): Pro
 for (const cut of [TRAILER_CUT, SHORT_CUT, UPRIGHT_CUT]) {
   const layout = cut.upright ? UPRIGHT_LAYOUT : WIDE_LAYOUT;
   const filming: Filming = {
-    stageHtml: stageHtmlOf(layout, cut.upright),
-    animations: animationsOf(cut),
+    stageHtml: stageHtmlOf(cut, layout),
+    animations: animationsOf(cut, layout),
     totalSeconds: cut.totalSeconds,
     framesPerSecond: 30,
     scale: cut.scale,
@@ -517,6 +376,10 @@ for (const cut of [TRAILER_CUT, SHORT_CUT, UPRIGHT_CUT]) {
     ...(cut.upright ? { stage: uprightStageSize } : {}),
     ...(STILLS_FOLDER === undefined ? { musicWav: promoMusicWav(musicPlanOf(cut)) } : {}),
   };
+  const problems = formatProblems(filming);
+  if (problems.length > 0) {
+    throw new Error(`${cut.fileName}: ${problems.join("; ")}`);
+  }
   if (STILLS_FOLDER !== undefined) {
     await saveStills(cut, filming, STILLS_FOLDER);
     continue;
