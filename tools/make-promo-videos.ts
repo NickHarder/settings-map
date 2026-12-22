@@ -9,7 +9,7 @@
  *   switch, as many as a study counted to Facebook's ad setting; the blade cuts a bare settings
  *   page and the marked one flies in; the popup's map; a person turns a switch off; the end card.
  * - `promo-video.mp4`: 15 seconds, 1280x720, with music, for X and LinkedIn: the menus, the
- *   subtract, the end card.
+ *   subtract, a person's own press, the end card.
  * - `promo-short.mp4`: the same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok.
  *
  * The settings page and the popup are pictures of the real, built extension on a made-up page
@@ -25,7 +25,6 @@ import { join } from "node:path";
 import { beatSeconds, type MusicPlan, promoMusicWav } from "./promo-music.ts";
 import { takeShots } from "./promo-shots.ts";
 import {
-  cameraMovedIn,
   cornerIconHtml,
   cornerIconShown,
   easings,
@@ -144,7 +143,7 @@ const UPRIGHT_CUT: Cut = {
 };
 
 /** The swap scene's moments, in seconds from its start in the trailer. */
-const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, sub: 2.6, camera: 3.4 } as const;
+const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, sub: 2.6, camera: 3.2, press: 4.8 } as const;
 
 /** How long `flownIn` and `slammedIn` take to land, in seconds (`tools/promo-stage.ts`). */
 const FLY_IN_SECONDS = 0.5;
@@ -181,6 +180,9 @@ function musicPlanOf(cut: Cut): MusicPlan {
 
 const shots = await takeShots();
 
+/** Where the wide page's second switch is on the stage. */
+const PRESSED_SWITCH = { x: 1020, y: 398 } as const;
+
 /** Where things sit on a stage, wide or upright. */
 interface Layout {
   readonly width: number;
@@ -191,7 +193,16 @@ interface Layout {
   /** The count of clicks beside the menus, or under them. */
   readonly count: { left: number; top: number; width: number };
   /** The settings page in the swap: its pictures, and the top, width and height of its window. */
-  readonly page: { before: Buffer; after: Buffer; top: number; width: number; height: number };
+  readonly page: {
+    before: Buffer;
+    after: Buffer;
+    pressed: Buffer;
+    top: number;
+    width: number;
+    height: number;
+  };
+  /** The page's second switch, where the pointer presses it in the 15-second cuts. */
+  readonly pressedSwitch: { x: number; y: number };
   /** Where the line under the picture goes. */
   readonly subTop: number;
 }
@@ -205,10 +216,12 @@ const WIDE_LAYOUT: Layout = {
   page: {
     before: shots.pageBefore,
     after: shots.pageAfter,
+    pressed: shots.pagePressed,
     top: 160,
     width: 900,
     height: 461,
   },
+  pressedSwitch: PRESSED_SWITCH,
   subTop: 645,
 };
 const UPRIGHT_LAYOUT: Layout = {
@@ -220,10 +233,12 @@ const UPRIGHT_LAYOUT: Layout = {
   page: {
     before: shots.narrowBefore,
     after: shots.narrowAfter,
+    pressed: shots.narrowPressed,
     top: 270,
     width: 640,
     height: 800,
   },
+  pressedSwitch: { x: 602, y: 667 },
   subTop: 1110,
 };
 
@@ -246,8 +261,8 @@ function windowHtml(id: string, picture: Buffer, box: WindowBox): string {
 const SIDE_PICTURE_WIDTH = 660;
 const SIDE_PICTURE_LEFT = 1280 - 60 - SIDE_PICTURE_WIDTH;
 
-/** Where the camera goes in on the wide page: its names and marks. */
-const NAMES_FOCUS = { x: 8, y: 62 } as const;
+/** How far the camera goes in on the marked page: no closer, or the switches leave the frame. */
+const SWAP_CAMERA = "translateY(0%) scale(1.06)";
 
 /** The popup, larger than its window: the camera goes down it to the map. */
 const MAP_WINDOW: WindowBox = {
@@ -258,9 +273,8 @@ const MAP_WINDOW: WindowBox = {
 };
 const MAP_PAN = "translateY(-17%)";
 
-/** The settings page in the press scene, and where its second switch is in it. */
+/** The settings page in the press scene. */
 const PRESS_WINDOW: WindowBox = { left: 190, top: 160, width: 900, height: 461 };
-const PRESSED_SWITCH = { x: 1020, y: 398 } as const;
 
 /** Moves a picture in its window, from its top to the part that matters. */
 function pannedTo(
@@ -286,7 +300,7 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
     `<div class="at" style="left:80px;top:220px;width:${SIDE_PICTURE_LEFT - 130}px">
       <div class="caption pop" id="${id}-caption" style="padding:0">${captionText}</div>
       <div class="sub pop" id="${id}-sub" style="padding:0;margin-top:28px">${subText}</div></div>`;
-  const { before, after } = layout.page;
+  const { before, after, pressed } = layout.page;
   const strokeBox = {
     left: (layout.width - layout.page.width) / 2,
     top: layout.page.top,
@@ -323,6 +337,8 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
   <div class="scene" id="swap">
     ${windowHtml("swap-before", before, strokeBox)}
     ${windowHtml("swap-after", after, strokeBox)}
+    ${windowHtml("swap-pressed", pressed, strokeBox)}
+    <div class="at" id="swap-pointer" style="left:0;top:0;opacity:0"><div id="swap-pointer-hand" style="transform-origin:0 0">${pointerSvg}</div></div>
     ${subtractStrokeHtml("swap-stroke", BRAND, strokeBox)}
     ${caption("swap-caption", "Here\u2019s the map.")}
     <div class="at centered sub pop" id="swap-sub" style="top:${layout.subTop}px">The private choice, beside the switch.</div>
@@ -411,18 +427,29 @@ function animationsOf(cut: Cut): StageAnimation[] {
       const landsAt = at(SWAP_MOMENTS.after) + FLY_IN_SECONDS;
       animations.push(slammedIn("#swap-caption", landsAt - SLAM_SECONDS));
       animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
-      // Then the camera goes in on the marks, so its words can be read.
-      const cameraStarts = at(SWAP_MOMENTS.camera);
-      animations.push(
-        cut.upright
-          ? pannedTo(
-              "#swap-after-page",
-              cameraStarts,
-              cameraStarts + 1.2,
-              "translateY(-3%) scale(1.06)",
-            )
-          : cameraMovedIn("#swap-after-page", cameraStarts, cameraStarts + 1.6, NAMES_FOCUS, 1.35),
-      );
+      if (cut.sceneSeconds.press === undefined) {
+        // A cut without the press scene shows the press here: the mark turns into a tick.
+        const { pressedSwitch } = cut.upright ? UPRIGHT_LAYOUT : WIDE_LAYOUT;
+        const { x, y } = pressedSwitch;
+        const pressAt = at(SWAP_MOMENTS.press);
+        animations.push(
+          pointerPath("#swap-pointer", [
+            { at: pressAt - 1.3, x: x + 60, y: y + 300, shown: false },
+            { at: pressAt - 1.1, x: x + 50, y: y + 270, shown: true },
+            { at: pressAt - 0.3, x, y, shown: true },
+            { at: pressAt + 0.7, x, y, shown: true },
+            { at: pressAt + 1.5, x: x + 40, y: y + 190, shown: true },
+          ]),
+          pointerPresses("#swap-pointer-hand", [pressAt]),
+          shownOnCut("#swap-pressed", pressAt),
+        );
+      } else {
+        // The trailer presses later; here the camera moves in slowly, the switches still in view.
+        animations.push(
+          { selector: "#swap-pressed", keyframes: [{ at: 0, opacity: 0 }] },
+          pannedTo("#swap-after-page", at(SWAP_MOMENTS.camera), endSeconds, SWAP_CAMERA),
+        );
+      }
     }
     if (sceneName === "map") {
       animations.push(shownOnCut("#map-caption", startSeconds));

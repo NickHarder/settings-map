@@ -49,15 +49,21 @@ const STATE_WORDS = new Set(["on", "off"]);
 const KNOWN_ANSWERS = new Set([
   ...["public", "everyone", "anyone", "friends", "friends of friends", "specific friends"],
   ...["friends except...", "close friends", "custom", "only me", "only you", "no one", "nobody"],
-  ...["followers", "your followers", "on", "off"],
+  ...["followers", "your followers", "possible connections", "on", "off"],
 ]);
 
-/** Put words in one form: small letters, plain quotes, single spaces, no closing mark. */
+/**
+ * Put words in one form: small letters, plain quotes, single spaces, American spelling, no closing
+ * mark, and none of the characters that show nothing.
+ */
 export function plainWords(words: string): string {
   return words
     .toLowerCase()
     .replace(/[‘’]/g, "'")
     .replace(/…/g, "...")
+    .replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, "")
+    .replace(/personalis/g, "personaliz")
+    .replace(/behaviour/g, "behavior")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/(?<!\.)[.:]$/, "");
@@ -182,13 +188,34 @@ function isNameOf(words: string, setting: Setting): boolean {
   return labels.has(plainWords(words));
 }
 
+/** Find the setting a switch goes by one name of, or undefined. */
+function switchNamed(name: ControlName, settings: readonly Setting[]): Setting | undefined {
+  return settings.find((known) => known.choice.kind === "switch" && isNameOf(name.words, known));
+}
+
+/**
+ * Count the switches a page shows that Settings Map has no private choice for, so the popup can say
+ * that a switch without a mark isn't one it approves of.
+ *
+ * @param root - The page's body.
+ * @param settings - The settings it knows here.
+ * @returns How many there are, a switch drawn over its own tick box counted once.
+ */
+export function countUnknownSwitches(root: Element, settings: readonly Setting[]): number {
+  const possible = possibleOn(linesIn(root), settings);
+  return [...root.querySelectorAll(SWITCHES)].filter(
+    (control) =>
+      isShown(control) &&
+      !control.parentElement?.closest(SWITCHES) &&
+      !namesOf(control).some((name) => switchNamed(name, possible) !== undefined),
+  ).length;
+}
+
 /** Read the settings a page's switches and tick boxes hold. */
 function readSwitches(root: Element, settings: readonly Setting[]): Reading[] {
   return [...root.querySelectorAll(SWITCHES)].flatMap((control): Reading[] => {
     for (const name of namesOf(control)) {
-      const setting = settings.find(
-        (known) => known.choice.kind === "switch" && isNameOf(name.words, known),
-      );
+      const setting = switchNamed(name, settings);
       if (setting?.choice.kind === "switch") {
         const isOn = isChosen(control);
         return [
@@ -422,6 +449,12 @@ function readTurnOffs(lines: readonly Line[], settings: readonly Setting[]): Rea
   });
 }
 
+/** The settings that can be on a page with these lines: those whose heading is there, if any. */
+function possibleOn(lines: readonly Line[], settings: readonly Setting[]): readonly Setting[] {
+  const onPage = new Set(lines.map(({ words }) => plainWords(words)));
+  return settings.filter(({ under }) => under === undefined || onPage.has(plainWords(under)));
+}
+
 /**
  * Read a settings page.
  *
@@ -432,10 +465,7 @@ function readTurnOffs(lines: readonly Line[], settings: readonly Setting[]): Rea
  */
 export function readSettings(root: Element, settings: readonly Setting[]): Reading[] {
   const lines = linesIn(root);
-  const onPage = new Set(lines.map(({ words }) => plainWords(words)));
-  const possible = settings.filter(
-    ({ under }) => under === undefined || onPage.has(plainWords(under)),
-  );
+  const possible = possibleOn(lines, settings);
   const answers = readAnswers(root, possible);
   const answered = new Set(answers.map(({ label }) => plainWords(label)));
   const rows = readRows(lines, possible).filter(({ label }) => !answered.has(plainWords(label)));

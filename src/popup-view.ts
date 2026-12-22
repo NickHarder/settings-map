@@ -18,6 +18,22 @@ export interface PageView {
   readonly lines: readonly SettingLine[];
 }
 
+/** Say that some of a page's switches have no mark because Settings Map doesn't know them. */
+function unknownWords(count: number): string {
+  if (count === 0) {
+    return "";
+  }
+  return count === 1
+    ? " Settings Map doesn’t know 1 other switch here."
+    : ` Settings Map doesn’t know ${count} other switches here.`;
+}
+
+/** What a setting's line says under its name: the private choice, and when its state isn't shown. */
+function detailOf({ choiceWords, state }: ReportedSetting): string {
+  const choice = `Private choice: ${choiceWords}`;
+  return state === "unknown" ? `${choice}. Open it to see how it’s set.` : choice;
+}
+
 /** Say how a page's settings are set, in one line. */
 function summaryOf(settings: readonly ReportedSetting[]): string {
   const known = settings.filter(({ state }) => state !== "unknown").length;
@@ -48,7 +64,7 @@ export function pageView(switches: Switches, report: PageReport | null): PageVie
     return only("Off. No page is read or marked.");
   }
   if (report === null) {
-    return only("Open a page below. Its private choices will be marked.");
+    return only("Open a page below. The private choices Settings Map knows will be marked.");
   }
   const siteName = SITE_NAMES[report.site];
   if (!isOnAt(switches, report.site)) {
@@ -58,16 +74,21 @@ export function pageView(switches: Switches, report: PageReport | null): PageVie
     return only(`This isn’t a settings page. ${siteName}’s are below.`);
   }
   if (report.settings.length === 0) {
+    if (!report.isEnglish) {
+      return only("Settings Map only reads pages in English.");
+    }
     return only(
-      report.isEnglish
+      report.unknownSwitches === 0
         ? "Nothing to mark here yet. Open a setting, or a page below."
-        : "Settings Map only reads pages in English.",
+        : "Settings Map doesn’t know the settings here, so nothing is marked. Try a page below.",
     );
   }
   return {
-    summary: summaryOf(report.settings),
-    lines: report.settings.flatMap(({ label, choiceWords, state }, index) =>
-      state === "private" ? [] : [{ label, detail: `Private choice: ${choiceWords}`, index }],
+    summary: summaryOf(report.settings) + unknownWords(report.unknownSwitches),
+    lines: report.settings.flatMap((setting, index) =>
+      setting.state === "private"
+        ? []
+        : [{ label: setting.label, detail: detailOf(setting), index }],
     ),
   };
 }

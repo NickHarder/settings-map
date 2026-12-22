@@ -68,7 +68,7 @@ const PAGE_HEIGHT = 296;
 
 /** The popup's width in CSS pixels, its first places on the map, and its list with the switches. */
 const POPUP_WIDTH = 320;
-const POPUP_MAP = { x: 0, y: 150, width: POPUP_WIDTH, height: 214 } as const;
+const POPUP_MAP = { x: 0, y: 150, width: POPUP_WIDTH, height: 220 } as const;
 const POPUP_LIST = { x: 0, y: 44, width: POPUP_WIDTH, height: 262 } as const;
 
 /** Draw every store image. */
@@ -162,7 +162,7 @@ async function main(): Promise<void> {
         marqueeTilePage(
           fontFaceCss,
           settingsMap,
-          cardPicture(dataAddressOf(shots.namesAfter), 720, 440),
+          cardPicture(dataAddressOf(shots.tileAfter), 720, 440),
         ),
       ),
     );

@@ -1,6 +1,6 @@
 {
   "name": "settings-map",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "A Chrome extension that marks the private choice on Facebook, Instagram, TikTok, Google and Amazon settings pages. Nothing leaves your browser.",

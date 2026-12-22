@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Settings Map",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Marks the private choice on Facebook, Instagram, TikTok, Google and Amazon settings pages. Nothing leaves your browser.",
   "minimum_chrome_version": "122",
   "icons": {

@@ -19,18 +19,39 @@ function reportOf(
     choiceWords: "Off",
     state,
   }));
-  return { site: "instagram", isSettingsPage: true, isEnglish: true, settings, ...changes };
+  return {
+    site: "instagram",
+    isSettingsPage: true,
+    isEnglish: true,
+    settings,
+    unknownSwitches: 0,
+    ...changes,
+  };
 }
 
 describe("pageView", () => {
   it.each([
-    ["no page of a site's", null, "Open a page below. Its private choices will be marked."],
+    [
+      "no page of a site's",
+      null,
+      "Open a page below. The private choices Settings Map knows will be marked.",
+    ],
     [
       "another page of a site's",
       reportOf([], { isSettingsPage: false }),
       "This isn’t a settings page. Instagram’s are below.",
     ],
     ["nothing known", reportOf([]), "Nothing to mark here yet. Open a setting, or a page below."],
+    [
+      "only switches it doesn't know",
+      reportOf([], { unknownSwitches: 3 }),
+      "Settings Map doesn’t know the settings here, so nothing is marked. Try a page below.",
+    ],
+    [
+      "all it knows private, with others beside them",
+      reportOf(["private"], { unknownSwitches: 4 }),
+      "The setting here is on the private choice. Settings Map doesn’t know 4 other switches here.",
+    ],
     [
       "another language",
       reportOf([], { isEnglish: false }),
@@ -65,6 +86,10 @@ describe("pageView", () => {
   it("lists what may need a change, each by its place on the page", () => {
     const { lines } = pageView(EVERYTHING_ON, reportOf(["private", "less-private", "unknown"]));
     expect(lines.map(({ index }) => index)).toEqual([1, 2]);
+    expect(lines.map(({ detail }) => detail)).toEqual([
+      "Private choice: Off",
+      "Private choice: Off. Open it to see how it’s set.",
+    ]);
   });
 
   it("says when it is off, everywhere or here", () => {

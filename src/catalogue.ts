@@ -58,12 +58,13 @@ export const SETTINGS: readonly Setting[] = [
       "Specific friends",
       "Close friends",
       "Only me",
+      "Only you",
     ),
   },
   {
     site: "facebook",
     labels: ["Who can see your friends list?"],
-    choice: answer("Only me", "Only me"),
+    choice: answer("Only me", "Only me", "Only you"),
   },
   {
     site: "facebook",
@@ -71,7 +72,7 @@ export const SETTINGS: readonly Setting[] = [
       "Who can see the people and Pages you follow?",
       "Who can see the people, Pages and lists you follow?",
     ],
-    choice: answer("Only me", "Only me"),
+    choice: answer("Only me", "Only me", "Only you"),
   },
   {
     site: "facebook",
@@ -81,6 +82,7 @@ export const SETTINGS: readonly Setting[] = [
   {
     site: "facebook",
     labels: [
+      "People with your email address",
       "Who can look you up using the email address you provided?",
       "Who can look you up using your email address?",
     ],
@@ -89,6 +91,7 @@ export const SETTINGS: readonly Setting[] = [
   {
     site: "facebook",
     labels: [
+      "People with your phone number",
       "Who can look you up using the phone number you provided?",
       "Who can look you up using your phone number?",
     ],
@@ -106,14 +109,15 @@ export const SETTINGS: readonly Setting[] = [
   {
     site: "meta",
     labels: ["Activity from other businesses", "Activity information from ad partners"],
+    // Meta reworded the answers in July 2026; accounts it hasn't reached still say "No, don't".
     choice: answer(
-      "the answer that starts with No",
+      "the answer that says “don’t”",
+      "Don't allow us to use this activity…",
+      "Don't allow Meta to use this activity…",
       "No, don't…",
       "No, don't make my ads more relevant…",
     ),
   },
-  // Meta reworded this control in July 2026 and could have made it a switch.
-  { site: "meta", labels: ["Activity from other businesses"], choice: OFF },
   {
     site: "meta",
     labels: ["Ads about Meta"],
@@ -122,8 +126,13 @@ export const SETTINGS: readonly Setting[] = [
   {
     site: "meta",
     labels: ["Ads in other apps", "Ads from ad partners"],
-    choice: answer("Don’t show me ads", "Don't show me ads from ad partners"),
+    choice: answer(
+      "Don’t show me ads",
+      "Don't show me ads from ad partners",
+      "Don't allow us to show you ads in other apps",
+    ),
   },
+  { site: "meta", labels: ["Social interactions"], choice: answer("Only me", "Only me") },
   ...["Employer", "Job title", "Education", "Relationship status"].map(
     (label): Setting => ({
       site: "meta",
@@ -155,6 +164,25 @@ export const SETTINGS: readonly Setting[] = [
       "Only people you follow on Instagram",
     ),
   },
+  // Known by their answers: no source quotes the words above them.
+  {
+    site: "instagram",
+    labels: ["Tags"],
+    choice: answer(
+      "People you follow, or no one",
+      "Allow tags from people you follow",
+      "Don't allow tags",
+    ),
+  },
+  {
+    site: "instagram",
+    labels: ["Mentions"],
+    choice: answer(
+      "People you follow, or no one",
+      "Allow mentions from people you follow",
+      "Don't allow mentions",
+    ),
+  },
   // TikTok
   { site: "tiktok", labels: ["Private account"], choice: ON },
   { site: "tiktok", labels: ["Activity status"], choice: OFF },
@@ -163,6 +191,13 @@ export const SETTINGS: readonly Setting[] = [
   // Google
   { site: "google", labels: ["Web & App Activity"], choice: TURN_OFF },
   { site: "google", labels: ["Search Services History"], choice: TURN_OFF },
+  {
+    site: "google",
+    labels: ["Allow model training with your Search Services History"],
+    choice: OFF,
+  },
+  { site: "google", labels: ["Save media"], choice: OFF },
+  { site: "google", labels: ["Allow review of saved media"], choice: OFF },
   { site: "google", labels: ["YouTube History"], choice: TURN_OFF },
   {
     site: "google",
@@ -175,8 +210,8 @@ export const SETTINGS: readonly Setting[] = [
   {
     site: "google",
     labels: [
-      "Personalized Recommendations in Search services",
       "Search Services Personalization",
+      "Personalized Recommendations in Search services",
       "Search personalization",
     ],
     choice: OFF,

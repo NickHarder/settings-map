@@ -17,9 +17,9 @@ const DEMO_ADDRESS = "https://www.instagram.com/accounts/edit/";
 
 /** The windows the page is taken in, wide and narrow, and the parts of them used alone. */
 const WIDE_WINDOW = { width: 640, height: 328 } as const;
-const NAMES_CLIP = { x: 14, y: 12, width: 460, height: 290 } as const;
+const TILE_WINDOW = { width: 520, height: 318 } as const;
 const NARROW_WINDOW = { width: 340, height: 425 } as const;
-const FIRST_TWO_CLIP = { x: 0, y: 0, width: 340, height: 284 } as const;
+const FIRST_TWO_CLIP = { x: 0, y: 0, width: 340, height: 292 } as const;
 
 /** How long the extension is given to read a page again. */
 const READING_MILLISECONDS = 500;
@@ -30,13 +30,15 @@ export interface Shots {
   readonly pageAfter: Buffer;
   /** The marked page once the activity status was turned off by hand. */
   readonly pagePressed: Buffer;
-  /** The wide page's names and marks, without its switches. */
-  readonly namesAfter: Buffer;
+  /** The page as wide as the marquee tile's card, with its marks and its switches. */
+  readonly tileAfter: Buffer;
   /** The narrow page's first two settings. */
   readonly firstTwoBefore: Buffer;
   readonly firstTwoAfter: Buffer;
   readonly narrowBefore: Buffer;
   readonly narrowAfter: Buffer;
+  /** The narrow page once the activity status was turned off by hand. */
+  readonly narrowPressed: Buffer;
   /** The popup over the made-up page, and over no site's page with Facebook's part open. */
   readonly popupList: Buffer;
   readonly popupMap: Buffer;
@@ -75,14 +77,15 @@ export async function takeShots(): Promise<Shots> {
     const firstTwoBefore = await page.screenshot({ clip: FIRST_TWO_CLIP });
     const narrowAfter = await picture(NARROW_WINDOW, true);
     const firstTwoAfter = await page.screenshot({ clip: FIRST_TWO_CLIP });
+    const tileAfter = await picture(TILE_WINDOW, true);
     const pageAfter = await picture(WIDE_WINDOW, true);
-    const namesAfter = await page.screenshot({ clip: NAMES_CLIP });
     const listPopup = await popupOver(browser, page);
     const popupList = await listPopup.locator("body").screenshot();
     await listPopup.close();
     await page.getByLabel("Show activity status").click();
     await page.mouse.move(0, 0);
     const pagePressed = await picture(WIDE_WINDOW, true);
+    const narrowPressed = await picture(NARROW_WINDOW, true);
 
     const mapPopup = await popupOver(browser, await context.newPage());
     await mapPopup.locator("#map summary").first().click();
@@ -92,11 +95,12 @@ export async function takeShots(): Promise<Shots> {
       pageBefore,
       pageAfter,
       pagePressed,
-      namesAfter,
+      tileAfter,
       firstTwoBefore,
       firstTwoAfter,
       narrowBefore,
       narrowAfter,
+      narrowPressed,
       popupList,
       popupMap,
     };

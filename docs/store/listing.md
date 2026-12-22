@@ -21,7 +21,7 @@ Open a settings page on Facebook, Instagram, TikTok, Google or Amazon, and Setti
 
 Why: in a 2025 study of 541 people, 92% wanted at least one social media setting more private than its default, and 79% found at least one hard to locate. (Navigating Social Media Privacy, PoPETs 2025: petsymposium.org/popets/2025/popets-2025-0148.pdf)
 
-What it can’t do: it reads pages in English, and marks only the settings it knows. When a site renames a setting, its mark goes missing until the next update. The private choice isn’t always the one you want, so it never presses a switch for you.
+What it can’t do: it reads pages in English, and marks only the settings it knows. The popup says how many switches on a page it doesn’t know. The names come from the sites’ help pages and published guides, so a setting worded differently on your account has no mark. The private choice isn’t always the one you want, so it never presses a switch for you.
 
 No account, no server and no network requests. Nothing leaves your browser.
 
@@ -92,5 +92,5 @@ frames, by `node tools/make-store-images.ts` and `node tools/make-promo-videos.t
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in cocoa. |
 | `store/images/marquee-tile-1400x560.png` | Marquee tile: icon, name, "An extension by Nick Harder" and the marks. |
 | `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music, for the listing's YouTube video: five menus deep to one switch, the blade, the marked page, the map, a person's own press, the end card. |
-| `store/promo-video.mp4` | 15 seconds, 1280x720, for X and LinkedIn. |
+| `store/promo-video.mp4` | 15 seconds, 1280x720, for X and LinkedIn: the menus, the marked page, a person’s own press, the end card. |
 | `store/promo-short.mp4` | 15 seconds, 1080x1920, for Shorts, Reels and TikTok. |

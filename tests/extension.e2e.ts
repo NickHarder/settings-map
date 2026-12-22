@@ -85,6 +85,24 @@ async function opened(address: string, html?: string): Promise<Page> {
   return page;
 }
 
+/** Where the drawn part of the page's one mark starts, in its closed shadow root. */
+async function markBox(page: Page): Promise<{ left: number }> {
+  const session = await context.newCDPSession(page);
+  const { root } = await session.send("DOM.getDocument", { depth: -1, pierce: true });
+  type Node = typeof root;
+  const find = (node: Node): Node | undefined =>
+    node.attributes?.some((words) => words.startsWith("mark "))
+      ? node
+      : [...(node.children ?? []), ...(node.shadowRoots ?? [])].map(find).find(Boolean);
+  const { model } = await session.send("DOM.getBoxModel", { nodeId: find(root)?.nodeId ?? 0 });
+  return { left: model.border[0] ?? Number.NaN };
+}
+
+/** Where a made-up row's name starts. */
+async function nameLeft(page: Page): Promise<number> {
+  return (await page.locator(".x3").boundingBox())?.x ?? Number.NaN;
+}
+
 /** What the toolbar icon says over a page. */
 async function badgeOver(page: Page): Promise<string | undefined> {
   await page.bringToFront();
@@ -150,6 +168,19 @@ describe("on the sites", () => {
     expect(await badgeOver(page)).toBe("");
   });
 
+  it("counts again on a page the back button brings back as it was", async () => {
+    const page = await opened(INSTAGRAM);
+    await page.evaluate(() => {
+      (window as unknown as { wasKept: boolean }).wasKept = true;
+    });
+    await page.goto(GOOGLE);
+    // The page comes back whole, so there is no loading to wait for.
+    await page.goBack({ waitUntil: "commit" });
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => "wasKept" in window)).toBe(true);
+    expect(await badgeOver(page)).toBe("2");
+  });
+
   it("marks settings drawn late, and settings drawn again", async () => {
     const page = await opened("https://www.tiktok.com/setting?late", pageOf("<p>Loading</p>"));
     for (const isOn of [true, false]) {
@@ -205,6 +236,22 @@ describe("on a hostile page", () => {
     expect(box?.width).toBeGreaterThan(100);
   });
 
+  it("lines a wrapped mark up with its setting's name, and follows the window", async () => {
+    const page = await opened(
+      "https://www.tiktok.com/setting?wrapped",
+      pageOf(
+        `<style>* { margin: 0; } .x2 { width: 30vw; }</style>${switchRow("Personalized ads", true)}`,
+      ),
+    );
+    const inset = async (): Promise<number> => (await markBox(page)).left - (await nameLeft(page));
+    await page.setViewportSize({ width: 500, height: 400 });
+    await page.waitForTimeout(500);
+    expect(await inset()).toBeCloseTo(0, 0);
+    await page.setViewportSize({ width: 1200, height: 400 });
+    await page.waitForTimeout(500);
+    expect(await inset()).toBeGreaterThan(100);
+  });
+
   it("draws a mark whole beside a name the page cuts short", async () => {
     const page = await opened(
       "https://www.tiktok.com/setting?short",
@@ -245,7 +292,7 @@ describe("the popup", () => {
     const page = await opened(INSTAGRAM);
     const popup = await popupOver(browser, page);
     expect(await popup.locator("#summary").textContent()).toBe(
-      "2 of 3 settings here aren’t on the private choice.",
+      "2 of 3 settings here aren’t on the private choice. Settings Map doesn’t know 1 other switch here.",
     );
     expect(await popup.locator("#setting-list .name").allTextContents()).toEqual([
       "Private account",
@@ -299,7 +346,7 @@ describe("the popup", () => {
     const page = await context.newPage();
     const popup = await popupOver(browser, page);
     expect(await popup.locator("#summary").textContent()).toBe(
-      "Open a page below. Its private choices will be marked.",
+      "Open a page below. The private choices Settings Map knows will be marked.",
     );
     expect(await popup.locator("#site-row").isVisible()).toBe(false);
   });

@@ -27,6 +27,8 @@ export async function launchWithExtension(
       channel: "chromium",
       locale: "en-US",
       colorScheme: "light",
+      // Playwright turns this off; people's Chrome brings pages back from it.
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
       ...options,
       args: [
         `--disable-extensions-except=${BUILT_EXTENSION_FOLDER}`,

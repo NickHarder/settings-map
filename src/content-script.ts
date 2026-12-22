@@ -10,7 +10,7 @@ import { settingsOf } from "./catalogue.ts";
 import { Marks } from "./marks.ts";
 import type { CountNotice, PageReport, ReportRequest, ShowRequest } from "./messages.ts";
 import { isOnAt, SITES_OFF_KEY, SWITCH_KEY, switchesFrom } from "./settings.ts";
-import { type Reading, readSettings } from "./settings-reader.ts";
+import { countUnknownSwitches, type Reading, readSettings } from "./settings-reader.ts";
 import { isSettingsAddress, siteOf } from "./sites.ts";
 
 /** The shortest wait between two readings of a page that keeps changing. */
@@ -57,12 +57,19 @@ function inPageOrder(unordered: readonly Reading[]): Reading[] {
   );
 }
 
+/** Say whether this is a page to read: a settings page, with Settings Map on. */
+function isPageToRead(): boolean {
+  return isOn && isSettingsAddress(location.href);
+}
+
 /** Read the page and mark it, or clear it when it isn't one to mark. */
 function readPage(): void {
   timer = undefined;
   const startedAt = performance.now();
-  const isToRead = isOn && site !== null && isSettingsAddress(location.href);
-  readings = isToRead ? inPageOrder(readSettings(document.body, settingsOf(site))) : [];
+  readings =
+    site !== null && isPageToRead()
+      ? inPageOrder(readSettings(document.body, settingsOf(site)))
+      : [];
   marks.show(readings);
   // Drop the notes of the marks just drawn, or they would set off another reading.
   observer.takeRecords();
@@ -98,6 +105,7 @@ const observer = new MutationObserver(readSoon);
 function stop(): void {
   observer.disconnect();
   document.removeEventListener("change", readSoon, true);
+  removeEventListener("resize", readSoon);
   clearTimeout(timer);
   timer = undefined;
 }
@@ -105,7 +113,7 @@ function stop(): void {
 /** Watch the page if it is a settings page and Settings Map is on; otherwise leave it alone. */
 function watchOrLeave(): void {
   stop();
-  if (isOn && isSettingsAddress(location.href)) {
+  if (isPageToRead()) {
     observer.observe(document.documentElement, {
       subtree: true,
       childList: true,
@@ -114,6 +122,8 @@ function watchOrLeave(): void {
     });
     // A native switch changes without changing the page's markup.
     document.addEventListener("change", readSoon, true);
+    // A mark can wrap to a line of its own in a narrower window, or back.
+    addEventListener("resize", readSoon);
   }
   readPage();
 }
@@ -144,6 +154,7 @@ chrome.runtime.onMessage.addListener(
           choiceWords,
           state,
         })),
+        unknownSwitches: isPageToRead() ? countUnknownSwitches(document.body, settingsOf(site)) : 0,
       });
     }
   },
@@ -152,6 +163,13 @@ chrome.runtime.onMessage.addListener(
 chrome.storage.onChanged.addListener((changes) => {
   if (SWITCH_KEY in changes || SITES_OFF_KEY in changes) {
     void applySwitches();
+  }
+});
+
+// Chrome clears the icon's count when a tab moves on, and going back can bring this page back as it was.
+addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) {
+    tellCount(lastCount);
   }
 });
 

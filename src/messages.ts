@@ -20,6 +20,8 @@ export interface PageReport {
   readonly isEnglish: boolean;
   /** Every setting marked, in the page's order; empty while Settings Map is off here. */
   readonly settings: readonly ReportedSetting[];
+  /** How many switches the page shows that Settings Map doesn't know, and so left without a mark. */
+  readonly unknownSwitches: number;
 }
 
 /** The popup asks a page what is on it. */

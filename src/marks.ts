@@ -9,11 +9,13 @@ import { MARK_TAG, type Reading } from "./settings-reader.ts";
 const MARK_STYLE = new CSSStyleSheet();
 // A shared sheet, not a style element: a page's own content policy can refuse the latter.
 MARK_STYLE.replaceSync(`
-:host { all: initial; display: inline-block !important; margin: 2px 8px; vertical-align: middle;
+:host { all: initial; display: inline-block !important; vertical-align: middle;
   pointer-events: none !important; }
-.mark { display: inline-block; box-sizing: border-box; padding: 2px 9px; border-radius: 999px;
+.mark { display: inline-block; box-sizing: border-box; margin: 2px 8px; padding: 2px 9px; border-radius: 999px;
   border: 1px solid #eec3a2; font: 600 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
   letter-spacing: 0; text-align: left; white-space: normal; color: #1f2430; background: #f5f1e8; }
+/* As wide as before, or a mark moved left could fit on the line above and jump back up. */
+.mark.at-line-start { margin: 2px 16px 2px 0; }
 .mark.less-private { color: #fff; background: #5f3a2b; }
 @media (forced-colors: active) { .mark { border-color: CanvasText; } }
 @media print { :host { display: none !important; } }
@@ -61,6 +63,19 @@ function clipOf(host: Element): Element | null {
   return clip;
 }
 
+/** Say whether a mark has wrapped to the start of a line, under the words it follows. */
+function isAtLineStart({ host }: Mark): boolean {
+  const before = document.createRange();
+  if (host.previousSibling === null) {
+    return false;
+  }
+  before.setStartBefore(host.parentElement?.firstChild ?? host);
+  before.setEndBefore(host);
+  const words = before.getBoundingClientRect();
+  const mark = host.getBoundingClientRect();
+  return words.width > 0 && mark.left <= words.left + 1 && mark.bottom > words.bottom;
+}
+
 /** Put a mark after an element. */
 function putAfter(mark: Mark, element: Element): void {
   element.after(mark.host);
@@ -101,6 +116,14 @@ export class Marks {
         putAfter(mark, clip);
       }
     }
+    // Measured together, then changed together, so the page is laid out once more at most.
+    const starts = [...this.#marks.values()].map((mark) => ({
+      mark,
+      isAtStart: isAtLineStart(mark),
+    }));
+    for (const { mark, isAtStart } of starts) {
+      mark.label.classList.toggle("at-line-start", isAtStart);
+    }
   }
 
   /** The mark of a reading, to bring it into view. */
@@ -116,7 +139,7 @@ export class Marks {
     const words = markWords(reading);
     if (mark.label.textContent !== words) {
       mark.label.textContent = words;
-      mark.label.className = `mark ${reading.state}`;
+      mark.label.className = `mark ${reading.state}${mark.label.classList.contains("at-line-start") ? " at-line-start" : ""}`;
     }
     const redraws = this.#redraws.get(anchor) ?? 0;
     if (mark.isInPlace() || redraws > MOST_REDRAWS) {
