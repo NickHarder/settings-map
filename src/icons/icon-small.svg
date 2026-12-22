@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Settings Map</title>
+  <!-- The 16-pixel toolbar icon: the square fills the canvas; the pin keeps only the bright knob. -->
+  <rect x="0" y="0" width="16" height="16" rx="3.5" fill="#5f3a2b"/>
+  <path d="M8 14.4C6 11.6 3 9.6 3 6.6a5 4.9 0 0 1 10 0c0 3-3 5-5 7.8z" fill="#ffffff"/>
+  <circle cx="8" cy="6.6" r="2.4" fill="#5f3a2b"/>
+  <circle cx="8" cy="6.6" r="1.3" fill="#eec3a2"/>
+</svg>

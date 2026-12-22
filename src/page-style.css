@@ -1,0 +1,125 @@
+/* The welcome and privacy pages, in the extension family's tokens. */
+:root {
+  --ground: #f5f1e8;
+  --ink: #1f2430;
+  --muted: #666a76;
+  --hairline: #e4ded1;
+  --accent: #5f3a2b;
+  --card: #ffffff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #141a28;
+    --ink: #f5f1e8;
+    --muted: #a9adb8;
+    --hairline: #2a3142;
+    --accent: #eec3a2;
+    --card: #1d2536;
+  }
+}
+/* The ground fills the whole tab, not only the height of the text. */
+html {
+  background: var(--ground);
+}
+body {
+  font:
+    16px / 1.6 system-ui,
+    sans-serif;
+  margin: 0;
+  color: var(--ink);
+  background: var(--ground);
+}
+main {
+  max-width: 38rem;
+  margin: 3rem auto;
+  padding: 0 1.5rem;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+header img {
+  width: 40px;
+  height: 40px;
+}
+h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 2rem 0 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hairline);
+}
+.lead {
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+strong {
+  color: var(--accent);
+}
+a {
+  color: var(--accent);
+}
+
+/* The example on the welcome page: two settings with their marks. */
+figure {
+  margin: 1.5rem 0;
+  padding: 0.25rem 1.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--card);
+}
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.9rem 0;
+}
+.setting + .setting {
+  border-top: 1px solid var(--hairline);
+}
+.mark {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 2px 9px;
+  border: 1px solid #eec3a2;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #1f2430;
+  background: #f5f1e8;
+}
+.mark.less-private {
+  color: #ffffff;
+  background: #5f3a2b;
+}
+/* A drawn switch, not one to press. */
+.drawn-switch {
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--muted);
+}
+.drawn-switch::after {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 3px;
+  border-radius: 8px;
+  background: var(--card);
+}
+.drawn-switch.on {
+  background: var(--accent);
+}
+.drawn-switch.on::after {
+  margin-left: 21px;
+}

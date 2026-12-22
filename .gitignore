@@ -1,0 +1,10 @@
+.env
+.DS_Store
+# npm ci installs these from package-lock.json
+node_modules/
+# Personal, per-machine agent settings
+.claude/settings.local.json
+
+# The built extension: npm run build writes it.
+dist/
+settings-map-*.zip
