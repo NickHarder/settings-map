@@ -8,7 +8,7 @@
  */
 import { settingsOf } from "./catalogue.ts";
 import { Marks } from "./marks.ts";
-import type { CountNotice, PageReport, ReportRequest, ShowRequest } from "./messages.ts";
+import type { CountNotice, PageReport } from "./messages.ts";
 import { isOnAt, SITES_OFF_KEY, SWITCH_KEY, switchesFrom } from "./settings.ts";
 import { countUnknownSwitches, type Reading, readSettings } from "./settings-reader.ts";
 import { isSettingsAddress, siteOf } from "./sites.ts";
@@ -136,15 +136,28 @@ async function applySwitches(): Promise<void> {
 }
 
 chrome.runtime.onMessage.addListener(
-  (message: ReportRequest | ShowRequest, _sender, respond: (report: PageReport) => void) => {
+  (message: unknown, sender, respond: (report: PageReport) => void) => {
+    if (sender.id !== chrome.runtime.id) {
+      return;
+    }
+    if (typeof message !== "object" || message === null || !("kind" in message)) {
+      return;
+    }
     if (message.kind === "show") {
-      const reading = reported()[message.index];
-      if (reading !== undefined) {
-        marks.hostOf(reading).scrollIntoView({ block: "center" });
+      if (
+        "index" in message &&
+        typeof message.index === "number" &&
+        Number.isInteger(message.index) &&
+        message.index >= 0
+      ) {
+        const reading = reported()[message.index];
+        if (reading !== undefined) {
+          marks.hostOf(reading).scrollIntoView({ block: "center" });
+        }
       }
       return;
     }
-    if (site !== null) {
+    if (message.kind === "report" && site !== null) {
       respond({
         site,
         isSettingsPage: isSettingsAddress(location.href),
