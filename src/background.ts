@@ -2,7 +2,7 @@
  * The service worker: it opens the welcome page once, when Settings Map is first installed, and
  * writes on the toolbar icon how many settings of a page are on the less private choice.
  */
-import type { CountNotice } from "./messages.ts";
+import { badgeTextForCount, isCountNotice } from "./messages.ts";
 
 /** The badge's colours: the deep accent under white. */
 const BADGE_GROUND = "#5f3a2b";
@@ -16,9 +16,9 @@ chrome.runtime.onInstalled.addListener((details) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message: CountNotice, sender) => {
-  if (message.kind === "count" && sender.tab?.id !== undefined) {
-    const text = message.lessPrivate > 0 ? String(message.lessPrivate) : "";
+chrome.runtime.onMessage.addListener((message: unknown, sender) => {
+  if (sender.id === chrome.runtime.id && sender.tab?.id !== undefined && isCountNotice(message)) {
+    const text = badgeTextForCount(message.lessPrivate);
     // The tab may have closed since.
     chrome.action.setBadgeText({ tabId: sender.tab.id, text }).catch(() => undefined);
   }

@@ -40,3 +40,36 @@ export interface CountNotice {
   readonly kind: "count";
   readonly lessPrivate: number;
 }
+
+/** The largest count shown on the toolbar icon badge before clamping with a plus sign. */
+export const MAX_BADGE_COUNT = 999;
+
+/** The largest plausible setting count accepted from a page's count notice. */
+export const MAX_REPORTED_SETTINGS = 10_000;
+
+/** Say whether an incoming runtime message is a well-formed, bounded count notice. */
+export function isCountNotice(value: unknown): value is CountNotice {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("kind" in value) ||
+    !("lessPrivate" in value)
+  ) {
+    return false;
+  }
+  return (
+    value.kind === "count" &&
+    typeof value.lessPrivate === "number" &&
+    Number.isInteger(value.lessPrivate) &&
+    value.lessPrivate >= 0 &&
+    value.lessPrivate <= MAX_REPORTED_SETTINGS
+  );
+}
+
+/** Format a less-private setting count for the toolbar icon badge. */
+export function badgeTextForCount(lessPrivate: number): string {
+  if (!Number.isInteger(lessPrivate) || lessPrivate <= 0) {
+    return "";
+  }
+  return lessPrivate > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : String(lessPrivate);
+}
